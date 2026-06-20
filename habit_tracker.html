@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>습관 트래커</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      padding: 52px 16px 80px;
+      color: #fff;
+      /* Rich blue-purple gradient, fixed so it doesn't scroll */
+      background:
+        radial-gradient(ellipse 80% 60% at 20% 10%, rgba(99,102,241,0.45) 0%, transparent 60%),
+        radial-gradient(ellipse 60% 50% at 80% 80%, rgba(14,165,233,0.35) 0%, transparent 55%),
+        linear-gradient(145deg, #0c0e2b 0%, #1a1060 30%, #1e3a8a 60%, #0e7490 100%);
+      background-attachment: fixed;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 720px;
+    }
+
+    /* ── Header ── */
+    .app-header {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 32px;
+    }
+
+    .app-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
+      background: rgba(124, 58, 237, 0.55);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(167,139,250,0.4);
+      box-shadow: 0 4px 20px rgba(99,58,237,0.4),
+                  inset 0 1px 0 rgba(255,255,255,0.25);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    h1 {
+      font-size: 1.7rem;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+      background: linear-gradient(120deg, #fff 0%, #c4b5fd 60%, #93c5fd 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    /* ── Add form ── */
+    .add-form {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 28px;
+    }
+
+    .add-form input {
+      flex: 1;
+      padding: 13px 18px;
+      background: rgba(255,255,255,0.08);
+      backdrop-filter: blur(20px) saturate(160%);
+      -webkit-backdrop-filter: blur(20px) saturate(160%);
+      border: 1px solid rgba(255,255,255,0.18);
+      border-radius: 14px;
+      font-size: 0.95rem;
+      color: #fff;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.1);
+    }
+
+    .add-form input::placeholder { color: rgba(255,255,255,0.35); }
+
+    .add-form input:focus {
+      border-color: rgba(167,139,250,0.65);
+      box-shadow: 0 0 0 3px rgba(124,58,237,0.2),
+                  inset 0 1px 0 rgba(255,255,255,0.12);
+    }
+
+    .add-form button {
+      padding: 13px 22px;
+      background: rgba(109,40,217,0.65);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      color: #fff;
+      border: 1px solid rgba(167,139,250,0.4);
+      border-radius: 14px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s, box-shadow 0.2s, transform 0.1s;
+      white-space: nowrap;
+      box-shadow: 0 2px 12px rgba(109,40,217,0.35),
+                  inset 0 1px 0 rgba(255,255,255,0.2);
+    }
+
+    .add-form button:hover {
+      background: rgba(124,58,237,0.8);
+      box-shadow: 0 4px 20px rgba(109,40,217,0.5),
+                  inset 0 1px 0 rgba(255,255,255,0.25);
+    }
+
+    .add-form button:active { transform: scale(0.97); }
+
+    /* ── Habit list ── */
+    .habit-list {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .habit-card {
+      position: relative;
+      overflow: hidden;
+      background: rgba(255,255,255,0.07);
+      backdrop-filter: blur(28px) saturate(180%);
+      -webkit-backdrop-filter: blur(28px) saturate(180%);
+      border: 1px solid rgba(255,255,255,0.15);
+      border-radius: 22px;
+      padding: 20px 22px;
+      box-shadow:
+        0 8px 32px rgba(0,0,0,0.28),
+        inset 0 1px 0 rgba(255,255,255,0.22);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    /* Specular top-edge highlight */
+    .habit-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 10%; right: 10%;
+      height: 1px;
+      background: linear-gradient(90deg,
+        transparent,
+        rgba(255,255,255,0.5) 40%,
+        rgba(255,255,255,0.5) 60%,
+        transparent);
+      pointer-events: none;
+    }
+
+    /* Subtle inner glow on bottom-right */
+    .habit-card::after {
+      content: '';
+      position: absolute;
+      bottom: -40px; right: -40px;
+      width: 130px; height: 130px;
+      background: radial-gradient(circle, rgba(139,92,246,0.18) 0%, transparent 70%);
+      pointer-events: none;
+    }
+
+    .habit-card:hover {
+      transform: translateY(-3px);
+      box-shadow:
+        0 16px 48px rgba(0,0,0,0.32),
+        0 4px 16px rgba(139,92,246,0.2),
+        inset 0 1px 0 rgba(255,255,255,0.28);
+    }
+
+    .habit-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .habit-name-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .habit-name {
+      font-size: 1rem;
+      font-weight: 600;
+      color: rgba(255,255,255,0.95);
+    }
+
+    .habit-count {
+      font-size: 0.73rem;
+      font-weight: 700;
+      color: #c4b5fd;
+      background: rgba(124,58,237,0.3);
+      border: 1px solid rgba(167,139,250,0.35);
+      padding: 2px 9px;
+      border-radius: 99px;
+      white-space: nowrap;
+    }
+
+    .delete-btn {
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: rgba(255,255,255,0.25);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 6px;
+      border-radius: 9px;
+      transition: color 0.2s, background 0.2s;
+      flex-shrink: 0;
+    }
+
+    .delete-btn:hover {
+      color: #f87171;
+      background: rgba(239,68,68,0.15);
+    }
+
+    /* ── Days row ── */
+    .days-row {
+      display: flex;
+      gap: 6px;
+      justify-content: space-between;
+    }
+
+    .day-cell {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      flex: 1;
+    }
+
+    .day-label {
+      font-size: 0.66rem;
+      font-weight: 600;
+      color: rgba(255,255,255,0.4);
+      letter-spacing: 0.05em;
+    }
+
+    @keyframes check-pop {
+      0%   { transform: scale(0.7); opacity: 0.5; }
+      60%  { transform: scale(1.1); opacity: 1;   }
+      100% { transform: scale(1);                 }
+    }
+
+    @keyframes uncheck-pop {
+      0%   { transform: scale(1);    }
+      50%  { transform: scale(0.88); }
+      100% { transform: scale(1);    }
+    }
+
+    .day-check {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(255,255,255,0.22);
+      background: rgba(255,255,255,0.06);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.2s, border-color 0.2s, box-shadow 0.2s;
+      flex-shrink: 0;
+      position: relative;
+    }
+
+    .day-check:hover {
+      border-color: rgba(167,139,250,0.7);
+      background: rgba(124,58,237,0.18);
+      box-shadow: 0 0 0 3px rgba(124,58,237,0.15);
+    }
+
+    .day-check:active { transform: scale(0.9); }
+
+    .day-check.done {
+      background: rgba(109,40,217,0.72);
+      border-color: rgba(196,181,253,0.7);
+      box-shadow:
+        0 0 0 3px rgba(124,58,237,0.22),
+        0 4px 14px rgba(109,40,217,0.55);
+      animation: check-pop 0.22s ease-out both;
+    }
+
+    .day-check.undone {
+      animation: uncheck-pop 0.18s ease both;
+    }
+
+    .day-check.done::after {
+      content: '';
+      display: block;
+      width: 10px;
+      height: 6px;
+      border-left: 2.5px solid rgba(255,255,255,0.95);
+      border-bottom: 2.5px solid rgba(255,255,255,0.95);
+      transform: rotate(-45deg) translateY(-1px);
+    }
+
+    /* ── Progress ── */
+    .progress-section {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .progress-label {
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: rgba(196,181,253,0.85);
+      white-space: nowrap;
+      min-width: 112px;
+    }
+
+    .progress-bar-wrap {
+      flex: 1;
+      height: 6px;
+      background: rgba(255,255,255,0.1);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #818cf8, #7c3aed, #a78bfa);
+      border-radius: 99px;
+      box-shadow: 0 0 10px rgba(124,58,237,0.6);
+      transition: width 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    /* ── Empty ── */
+    .empty {
+      text-align: center;
+      color: rgba(255,255,255,0.28);
+      font-size: 0.95rem;
+      padding: 52px 0;
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <div class="app-header">
+    <div class="app-icon">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.9)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M9 11l3 3L22 4"/>
+        <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
+      </svg>
+    </div>
+    <h1>습관 트래커</h1>
+  </div>
+
+  <form class="add-form" id="addForm">
+    <input type="text" id="habitInput" placeholder="새 습관 이름을 입력하세요…" maxlength="60" autocomplete="off" />
+    <button type="submit">+ 추가</button>
+  </form>
+
+  <div class="habit-list" id="habitList">
+    <p class="empty" id="emptyMsg">아직 습관이 없어요. 위에서 추가해보세요!</p>
+  </div>
+</div>
+
+<script>
+  const DAYS = ['월', '화', '수', '목', '금', '토', '일'];
+  const STORAGE_KEY = 'habit_tracker_v1';
+
+  let habits = load();
+
+  function load() {
+    try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; }
+    catch { return []; }
+  }
+
+  function save() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(habits));
+  }
+
+  function render() {
+    const list = document.getElementById('habitList');
+    const empty = document.getElementById('emptyMsg');
+
+    list.querySelectorAll('.habit-card').forEach(el => el.remove());
+
+    if (habits.length === 0) {
+      empty.style.display = '';
+      return;
+    }
+    empty.style.display = 'none';
+
+    habits.forEach((habit, hi) => {
+      const doneCount = habit.days.filter(Boolean).length;
+      const pct = Math.round((doneCount / 7) * 100);
+
+      const card = document.createElement('div');
+      card.className = 'habit-card';
+      card.dataset.hi = hi;
+      card.innerHTML = `
+        <div class="habit-header">
+          <div class="habit-name-wrap">
+            <span class="habit-name">${escHtml(habit.name)}</span>
+            <span class="habit-count">${doneCount}/7</span>
+          </div>
+          <button class="delete-btn" data-hi="${hi}" title="삭제">
+            <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="3 6 5 6 21 6"/>
+              <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+              <path d="M10 11v6M14 11v6"/>
+              <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>
+            </svg>
+          </button>
+        </div>
+        <div class="days-row">
+          ${DAYS.map((d, di) => `
+            <div class="day-cell">
+              <span class="day-label">${d}</span>
+              <div class="day-check ${habit.days[di] ? 'done' : ''}" data-hi="${hi}" data-di="${di}"></div>
+            </div>
+          `).join('')}
+        </div>
+        <div class="progress-section">
+          <span class="progress-label">이번 주 달성률 ${pct}%</span>
+          <div class="progress-bar-wrap">
+            <div class="progress-bar-fill" style="width:${pct}%"></div>
+          </div>
+        </div>
+      `;
+      list.appendChild(card);
+    });
+
+    // Toggle — in-place update so progress bar transition fires
+    list.querySelectorAll('.day-check').forEach(el => {
+      el.addEventListener('click', () => {
+        const hi = +el.dataset.hi, di = +el.dataset.di;
+        habits[hi].days[di] = !habits[hi].days[di];
+        const nowDone = habits[hi].days[di];
+        console.log(`[습관 트래커] "${habits[hi].name}" — ${DAYS[di]}요일 ${nowDone ? '완료' : '미완료'}`);
+        save();
+
+        el.classList.toggle('done', nowDone);
+        el.classList.toggle('undone', !nowDone);
+        if (!nowDone) el.addEventListener('animationend', () => el.classList.remove('undone'), { once: true });
+
+        const doneCount = habits[hi].days.filter(Boolean).length;
+        const pct = Math.round((doneCount / 7) * 100);
+        const card = list.querySelector(`.habit-card[data-hi="${hi}"]`);
+        card.querySelector('.habit-count').textContent = `${doneCount}/7`;
+        card.querySelector('.progress-label').textContent = `이번 주 달성률 ${pct}%`;
+        card.querySelector('.progress-bar-fill').style.width = `${pct}%`;
+      });
+    });
+
+    // Delete
+    list.querySelectorAll('.delete-btn').forEach(el => {
+      el.addEventListener('click', () => {
+        const name = habits[+el.dataset.hi].name;
+        habits.splice(+el.dataset.hi, 1);
+        console.log(`[습관 트래커] "${name}" 습관 삭제됨`);
+        save(); render();
+      });
+    });
+  }
+
+  document.getElementById('addForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const input = document.getElementById('habitInput');
+    const name = input.value.trim();
+    if (!name) return;
+    habits.push({ name, days: Array(7).fill(false) });
+    save(); render();
+    input.value = '';
+    input.focus();
+  });
+
+  function escHtml(s) {
+    return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  render();
+</script>
+</body>
+</html>

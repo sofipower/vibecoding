@@ -1,0 +1,821 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pomodoro &amp; D-Day</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1.6rem;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      color: #fff;
+      overflow-x: hidden;
+      background: #0d0d1a;
+    }
+
+    .bg {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      background: radial-gradient(ellipse 80% 60% at 20% 30%, #1a0533 0%, transparent 60%),
+                  radial-gradient(ellipse 60% 70% at 80% 70%, #001a2e 0%, transparent 60%),
+                  radial-gradient(ellipse 100% 80% at 50% 50%, #0d0d1a 0%, #0d0d1a 100%);
+    }
+
+    .orb {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(80px);
+      opacity: 0.55;
+      animation: drift linear infinite;
+    }
+    .orb1 { width: 500px; height: 500px; background: #6c3bff; top: -10%; left: -15%; animation-duration: 22s; }
+    .orb2 { width: 380px; height: 380px; background: #ff3b6c; top: 40%; right: -10%; animation-duration: 17s; animation-direction: reverse; }
+    .orb3 { width: 300px; height: 300px; background: #00c8ff; bottom: -10%; left: 30%; animation-duration: 25s; animation-delay: -8s; }
+
+    @keyframes drift {
+      0%   { transform: translate(0, 0) scale(1); }
+      33%  { transform: translate(40px, -30px) scale(1.07); }
+      66%  { transform: translate(-25px, 20px) scale(0.95); }
+      100% { transform: translate(0, 0) scale(1); }
+    }
+
+    .content {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1.4rem;
+      padding: 2rem 1rem;
+    }
+
+    .glass {
+      background: rgba(255,255,255,0.07);
+      backdrop-filter: blur(24px) saturate(160%);
+      -webkit-backdrop-filter: blur(24px) saturate(160%);
+      border: 1px solid rgba(255,255,255,0.14);
+      box-shadow: 0 8px 32px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.18);
+    }
+
+    /* App switcher */
+    .app-nav {
+      display: flex;
+      border-radius: 999px;
+      padding: 4px;
+      gap: 4px;
+    }
+
+    .app-tab {
+      padding: 0.45rem 1.6rem;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+      border: none;
+      background: transparent;
+      color: rgba(255,255,255,0.45);
+      transition: all 0.25s ease;
+    }
+
+    .app-tab.active {
+      color: #fff;
+      background: rgba(255,255,255,0.15);
+      border: 1px solid rgba(255,255,255,0.22);
+      box-shadow: 0 2px 12px rgba(0,0,0,0.25), inset 0 1px 0 rgba(255,255,255,0.25);
+    }
+
+    .app-section { display: contents; }
+    .app-section.hidden { display: none; }
+
+    h1 {
+      font-size: 0.78rem;
+      font-weight: 600;
+      letter-spacing: 0.3em;
+      text-transform: uppercase;
+      color: rgba(255,255,255,0.45);
+    }
+
+    .mode-tabs {
+      display: flex;
+      border-radius: 999px;
+      padding: 4px;
+      gap: 4px;
+    }
+
+    .mode-tab {
+      padding: 0.38rem 1.3rem;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+      border: none;
+      background: transparent;
+      color: rgba(255,255,255,0.45);
+      transition: all 0.25s ease;
+    }
+
+    .mode-tab.active {
+      color: #fff;
+      background: rgba(255,255,255,0.15);
+      border: 1px solid rgba(255,255,255,0.22);
+      box-shadow: 0 2px 12px rgba(0,0,0,0.25), inset 0 1px 0 rgba(255,255,255,0.25);
+    }
+
+    .card {
+      border-radius: 28px;
+      padding: 2.6rem 3.4rem 2.2rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2rem;
+      min-width: 340px;
+    }
+
+    .ring-wrap {
+      position: relative;
+      width: 196px;
+      height: 196px;
+    }
+
+    .ring-wrap svg {
+      transform: rotate(-90deg);
+      width: 100%;
+      height: 100%;
+      filter: drop-shadow(0 0 14px var(--accent-glow));
+      transition: filter 0.4s ease;
+    }
+
+    .ring-bg { fill: none; stroke: rgba(255,255,255,0.1); stroke-width: 7; }
+
+    .ring-progress {
+      fill: none;
+      stroke-width: 7;
+      stroke-linecap: round;
+      transition: stroke-dashoffset 0.6s cubic-bezier(.4,0,.2,1), stroke 0.4s ease;
+    }
+
+    .time-display {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+    }
+
+    .time-display .time {
+      font-size: 3rem;
+      font-weight: 200;
+      letter-spacing: 0.06em;
+      font-variant-numeric: tabular-nums;
+      text-shadow: 0 0 30px rgba(255,255,255,0.3);
+    }
+
+    .time-display .label {
+      font-size: 0.68rem;
+      font-weight: 600;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: rgba(255,255,255,0.45);
+    }
+
+    .progress-wrap { width: 100%; display: flex; flex-direction: column; gap: 7px; }
+
+    .progress-track {
+      width: 100%;
+      height: 3px;
+      background: rgba(255,255,255,0.1);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.6s cubic-bezier(.4,0,.2,1), background 0.4s ease;
+      box-shadow: 0 0 8px var(--accent-glow);
+    }
+
+    .progress-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.68rem;
+      color: rgba(255,255,255,0.38);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .controls { display: flex; gap: 0.7rem; align-items: center; }
+
+    .btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: none;
+      cursor: pointer;
+      border-radius: 999px;
+      font-weight: 700;
+      transition: all 0.18s ease;
+      color: #fff;
+    }
+
+    .btn-primary {
+      font-size: 0.88rem;
+      letter-spacing: 0.1em;
+      padding: 0.72rem 2.6rem;
+      background: linear-gradient(135deg, var(--accent-a), var(--accent-b));
+      box-shadow: 0 4px 24px var(--accent-glow), inset 0 1px 0 rgba(255,255,255,0.2);
+      border: 1px solid rgba(255,255,255,0.15);
+    }
+
+    .btn-primary:hover  { filter: brightness(1.18); transform: translateY(-2px); box-shadow: 0 8px 30px var(--accent-glow); }
+    .btn-primary:active { transform: translateY(0); filter: brightness(0.9); }
+
+    .btn-icon {
+      width: 44px; height: 44px;
+      font-size: 1.05rem;
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.13);
+      backdrop-filter: blur(10px);
+      color: rgba(255,255,255,0.55);
+      box-shadow: 0 2px 10px rgba(0,0,0,0.2), inset 0 1px 0 rgba(255,255,255,0.12);
+    }
+
+    .btn-icon:hover { background: rgba(255,255,255,0.14); color: #fff; transform: translateY(-1px); }
+
+    .sessions { display: flex; gap: 8px; }
+
+    .dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.15);
+      border: 1px solid rgba(255,255,255,0.08);
+      transition: all 0.35s ease;
+    }
+
+    .dot.done {
+      background: var(--accent-a);
+      box-shadow: 0 0 8px var(--accent-glow);
+      border-color: transparent;
+    }
+
+    .settings-toggle {
+      font-size: 0.7rem;
+      font-weight: 500;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: rgba(255,255,255,0.38);
+      cursor: pointer;
+      background: none;
+      border: none;
+      padding: 0.3rem 0.8rem;
+      border-radius: 999px;
+      transition: color 0.2s, background 0.2s;
+    }
+    .settings-toggle:hover { color: rgba(255,255,255,0.7); background: rgba(255,255,255,0.07); }
+
+    .settings-panel {
+      width: 100%;
+      border-radius: 18px;
+      padding: 1.2rem 1.4rem;
+      display: none;
+      flex-direction: column;
+      gap: 0.9rem;
+    }
+    .settings-panel.open { display: flex; }
+
+    .settings-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+
+    .settings-row label {
+      font-size: 0.78rem;
+      color: rgba(255,255,255,0.55);
+      font-weight: 500;
+      white-space: nowrap;
+    }
+
+    .settings-row .input-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.13);
+      border-radius: 10px;
+      padding: 0.3rem 0.7rem;
+    }
+
+    .settings-row input[type="number"] {
+      width: 50px;
+      background: none;
+      border: none;
+      outline: none;
+      color: #fff;
+      font-size: 0.88rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+    }
+
+    .settings-row input[type="number"]::-webkit-inner-spin-button,
+    .settings-row input[type="number"]::-webkit-outer-spin-button { opacity: 0; }
+
+    .settings-row .unit { font-size: 0.72rem; color: rgba(255,255,255,0.38); }
+
+    .step-btns { display: flex; flex-direction: column; gap: 2px; }
+
+    .step-btn {
+      width: 20px; height: 15px;
+      background: rgba(255,255,255,0.1);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 0.6rem;
+      color: rgba(255,255,255,0.6);
+      display: flex; align-items: center; justify-content: center;
+      transition: background 0.15s;
+    }
+    .step-btn:hover { background: rgba(255,255,255,0.2); color: #fff; }
+
+    .apply-btn {
+      align-self: flex-end;
+      padding: 0.38rem 1.1rem;
+      font-size: 0.74rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      border-radius: 999px;
+      cursor: pointer;
+      background: rgba(255,255,255,0.12);
+      border: 1px solid rgba(255,255,255,0.18);
+      color: #fff;
+      transition: all 0.2s;
+    }
+    .apply-btn:hover { background: rgba(255,255,255,0.2); transform: translateY(-1px); }
+
+    /* D-Day styles */
+    .dday-card {
+      border-radius: 28px;
+      padding: 2.6rem 3.4rem 2.4rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1.8rem;
+      min-width: 340px;
+    }
+
+    .dday-input-section {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0.7rem;
+      width: 100%;
+    }
+
+    .dday-input-section label {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: rgba(255,255,255,0.45);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    input[type="date"] {
+      width: 100%;
+      padding: 0.8rem 1.1rem;
+      border: 1.5px solid rgba(255,255,255,0.18);
+      border-radius: 14px;
+      font-size: 1rem;
+      font-family: inherit;
+      color: #fff;
+      background: rgba(255,255,255,0.08);
+      backdrop-filter: blur(10px);
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+      cursor: pointer;
+      color-scheme: dark;
+    }
+
+    input[type="date"]:focus {
+      border-color: rgba(180, 95, 255, 0.7);
+      box-shadow: 0 0 0 3px rgba(180, 95, 255, 0.2);
+    }
+
+    .dday-calc-btn {
+      width: 100%;
+      padding: 0.82rem;
+      border: none;
+      border-radius: 14px;
+      font-size: 0.92rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      cursor: pointer;
+      color: #fff;
+      background: linear-gradient(135deg, var(--accent-a), var(--accent-b));
+      box-shadow: 0 4px 20px var(--accent-glow), inset 0 1px 0 rgba(255,255,255,0.2);
+      border: 1px solid rgba(255,255,255,0.15);
+      transition: filter 0.15s, transform 0.15s, box-shadow 0.15s;
+    }
+
+    .dday-calc-btn:hover {
+      filter: brightness(1.15);
+      transform: translateY(-2px);
+      box-shadow: 0 8px 28px var(--accent-glow);
+    }
+
+    .dday-calc-btn:active { transform: translateY(0); filter: brightness(0.92); }
+
+    .dday-result {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.5rem;
+      min-height: 8rem;
+      justify-content: center;
+    }
+
+    .dday-sublabel {
+      font-size: 0.72rem;
+      font-weight: 600;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: rgba(255,255,255,0.4);
+    }
+
+    .dday-value {
+      font-size: 5.5rem;
+      font-weight: 800;
+      line-height: 1;
+      letter-spacing: -0.02em;
+      background: linear-gradient(135deg, var(--accent-a), var(--accent-b));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      filter: drop-shadow(0 0 18px var(--accent-glow));
+    }
+
+    .dday-value.past {
+      background: linear-gradient(135deg, #ff6b8a, #ff3b6c);
+      -webkit-background-clip: text;
+      background-clip: text;
+      filter: drop-shadow(0 0 18px rgba(255, 59, 108, 0.45));
+    }
+
+    .dday-value.today {
+      background: linear-gradient(135deg, #00e5a0, #00b4d8);
+      -webkit-background-clip: text;
+      background-clip: text;
+      filter: drop-shadow(0 0 18px rgba(0, 210, 150, 0.5));
+    }
+
+    .dday-datestr { font-size: 0.8rem; color: rgba(255,255,255,0.38); font-weight: 500; }
+    .dday-placeholder { font-size: 0.9rem; color: rgba(255,255,255,0.28); font-weight: 400; }
+
+    :root {
+      --accent-a:    #b45fff;
+      --accent-b:    #6c3bff;
+      --accent-glow: rgba(140, 70, 255, 0.45);
+    }
+
+    body.break-theme {
+      --accent-a:    #00e5a0;
+      --accent-b:    #00b4d8;
+      --accent-glow: rgba(0, 210, 150, 0.4);
+    }
+  </style>
+</head>
+<body>
+
+  <div class="bg" aria-hidden="true">
+    <div class="orb orb1"></div>
+    <div class="orb orb2"></div>
+    <div class="orb orb3"></div>
+  </div>
+
+  <div class="content">
+
+    <!-- App switcher -->
+    <nav class="app-nav glass">
+      <button class="app-tab active" data-app="pomodoro">🍅 포모도로</button>
+      <button class="app-tab" data-app="dday">📅 D-Day</button>
+    </nav>
+
+    <!-- ══════════ POMODORO ══════════ -->
+    <div id="pomodoroApp" class="app-section">
+
+      <h1>Pomodoro</h1>
+
+      <div class="mode-tabs glass">
+        <button class="mode-tab active" data-mode="focus">집중</button>
+        <button class="mode-tab" data-mode="break">휴식</button>
+      </div>
+
+      <div class="card glass">
+        <div class="ring-wrap">
+          <svg viewBox="0 0 200 200">
+            <circle class="ring-bg" cx="100" cy="100" r="88" />
+            <circle class="ring-progress" id="ring" cx="100" cy="100" r="88" />
+          </svg>
+          <div class="time-display">
+            <span class="time" id="timeDisplay">25:00</span>
+            <span class="label" id="modeLabel">집중 모드</span>
+          </div>
+        </div>
+
+        <div class="progress-wrap">
+          <div class="progress-track">
+            <div class="progress-fill" id="progressBar" style="width:100%"></div>
+          </div>
+          <div class="progress-meta">
+            <span id="elapsed">경과 0:00</span>
+            <span id="remaining">남은 25:00</span>
+          </div>
+        </div>
+
+        <div class="controls">
+          <button class="btn btn-icon" id="resetBtn" title="리셋">↺</button>
+          <button class="btn btn-primary" id="startBtn">시작</button>
+          <button class="btn btn-icon" id="skipBtn" title="건너뛰기">⏭</button>
+        </div>
+
+        <div class="sessions" id="sessionDots">
+          <div class="dot"></div>
+          <div class="dot"></div>
+          <div class="dot"></div>
+          <div class="dot"></div>
+        </div>
+      </div>
+
+      <button class="settings-toggle" id="settingsToggle">⚙ 시간 설정</button>
+
+      <div class="settings-panel glass" id="settingsPanel">
+        <div class="settings-row">
+          <label>집중 시간</label>
+          <div style="display:flex;gap:6px;align-items:center">
+            <div class="input-wrap">
+              <input type="number" id="focusInput" value="25" min="1" max="99" />
+              <span class="unit">분</span>
+            </div>
+            <div class="step-btns">
+              <button class="step-btn" data-target="focusInput" data-dir="1">▲</button>
+              <button class="step-btn" data-target="focusInput" data-dir="-1">▼</button>
+            </div>
+          </div>
+        </div>
+        <div class="settings-row">
+          <label>휴식 시간</label>
+          <div style="display:flex;gap:6px;align-items:center">
+            <div class="input-wrap">
+              <input type="number" id="breakInput" value="5" min="1" max="99" />
+              <span class="unit">분</span>
+            </div>
+            <div class="step-btns">
+              <button class="step-btn" data-target="breakInput" data-dir="1">▲</button>
+              <button class="step-btn" data-target="breakInput" data-dir="-1">▼</button>
+            </div>
+          </div>
+        </div>
+        <button class="apply-btn" id="applyBtn">적용</button>
+      </div>
+
+    </div><!-- /pomodoroApp -->
+
+    <!-- ══════════ D-DAY ══════════ -->
+    <div id="ddayApp" class="app-section hidden">
+
+      <h1>D-Day 계산기</h1>
+
+      <div class="dday-card glass">
+        <div class="dday-input-section">
+          <label for="targetDate">목표 날짜 선택</label>
+          <input type="date" id="targetDate" />
+          <button class="dday-calc-btn" id="calcBtn">계산하기</button>
+        </div>
+        <div class="dday-result" id="ddayResult">
+          <p class="dday-placeholder">날짜를 선택하고 계산해보세요</p>
+        </div>
+      </div>
+
+    </div><!-- /ddayApp -->
+
+  </div><!-- /content -->
+
+  <script>
+    /* ── App switcher ── */
+    const appTabs     = document.querySelectorAll('.app-tab');
+    const pomodoroApp = document.getElementById('pomodoroApp');
+    const ddayApp     = document.getElementById('ddayApp');
+
+    appTabs.forEach(tab => {
+      tab.addEventListener('click', () => {
+        appTabs.forEach(t => t.classList.remove('active'));
+        tab.classList.add('active');
+        const isPomo = tab.dataset.app === 'pomodoro';
+        pomodoroApp.classList.toggle('hidden', !isPomo);
+        ddayApp.classList.toggle('hidden', isPomo);
+        document.title = isPomo
+          ? `${fmt(secLeft)} — ${mode === 'focus' ? '집중' : '휴식'}`
+          : 'D-Day 계산기';
+      });
+    });
+
+    /* ── Pomodoro ── */
+    const CIRCUMFERENCE = 2 * Math.PI * 88;
+
+    const ring           = document.getElementById('ring');
+    const timeDisplay    = document.getElementById('timeDisplay');
+    const modeLabel      = document.getElementById('modeLabel');
+    const progressBar    = document.getElementById('progressBar');
+    const elapsedEl      = document.getElementById('elapsed');
+    const remainingEl    = document.getElementById('remaining');
+    const startBtn       = document.getElementById('startBtn');
+    const resetBtn       = document.getElementById('resetBtn');
+    const skipBtn        = document.getElementById('skipBtn');
+    const modeTabs       = document.querySelectorAll('.mode-tab');
+    const dots           = document.querySelectorAll('.dot');
+    const settingsToggle = document.getElementById('settingsToggle');
+    const settingsPanel  = document.getElementById('settingsPanel');
+    const focusInput     = document.getElementById('focusInput');
+    const breakInput     = document.getElementById('breakInput');
+    const applyBtn       = document.getElementById('applyBtn');
+
+    ring.style.strokeDasharray = CIRCUMFERENCE;
+
+    ring.closest('svg').insertAdjacentHTML('afterbegin', `
+      <defs>
+        <linearGradient id="focusGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%"   stop-color="#b45fff"/>
+          <stop offset="100%" stop-color="#6c3bff"/>
+        </linearGradient>
+        <linearGradient id="breakGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%"   stop-color="#00e5a0"/>
+          <stop offset="100%" stop-color="#00b4d8"/>
+        </linearGradient>
+      </defs>
+    `);
+
+    let DURATIONS = { focus: 25 * 60, break: 5 * 60 };
+    let mode      = 'focus';
+    let totalSec  = DURATIONS.focus;
+    let secLeft   = totalSec;
+    let running   = false;
+    let timerId   = null;
+    let sessions  = 0;
+
+    const fmt = s => `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
+
+    function render() {
+      const pct = secLeft / totalSec;
+      timeDisplay.textContent = fmt(secLeft);
+      ring.style.strokeDashoffset = CIRCUMFERENCE * pct;
+      ring.setAttribute('stroke', mode === 'focus' ? 'url(#focusGrad)' : 'url(#breakGrad)');
+      progressBar.style.width      = (pct * 100) + '%';
+      progressBar.style.background = mode === 'focus'
+        ? 'linear-gradient(90deg,#b45fff,#6c3bff)'
+        : 'linear-gradient(90deg,#00e5a0,#00b4d8)';
+      elapsedEl.textContent   = `경과 ${fmt(totalSec - secLeft)}`;
+      remainingEl.textContent = `남은 ${fmt(secLeft)}`;
+      modeLabel.textContent   = mode === 'focus' ? '집중 모드' : '휴식 모드';
+      startBtn.textContent    = running ? '정지' : (secLeft < totalSec ? '재개' : '시작');
+      dots.forEach((d, i) => d.classList.toggle('done', i < sessions));
+      if (pomodoroApp.classList.contains('hidden')) return;
+      document.title = `${fmt(secLeft)} — ${mode === 'focus' ? '집중' : '휴식'}`;
+    }
+
+    function tick() {
+      if (secLeft <= 0) { clearInterval(timerId); running = false; onComplete(); return; }
+      secLeft--;
+      render();
+    }
+
+    function onComplete() {
+      notify(mode === 'focus' ? '집중 세션 완료! 휴식 시간입니다.' : '휴식 끝! 다시 집중해봐요.');
+      if (mode === 'focus') {
+        sessions = Math.min(sessions + 1, 4);
+        if (sessions >= 4) sessions = 0;
+        switchMode('break');
+      } else {
+        switchMode('focus');
+      }
+    }
+
+    function notify(msg) {
+      if ('Notification' in window && Notification.permission === 'granted')
+        new Notification('Pomodoro', { body: msg });
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        [0, 0.18, 0.36].forEach(t => {
+          const osc = ctx.createOscillator(), g = ctx.createGain();
+          osc.connect(g); g.connect(ctx.destination);
+          osc.frequency.value = 880;
+          g.gain.setValueAtTime(0.28, ctx.currentTime + t);
+          g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + t + 0.14);
+          osc.start(ctx.currentTime + t);
+          osc.stop(ctx.currentTime + t + 0.15);
+        });
+      } catch (_) {}
+    }
+
+    function switchMode(m) {
+      mode = m; totalSec = DURATIONS[m]; secLeft = totalSec;
+      document.body.classList.toggle('break-theme', m === 'break');
+      modeTabs.forEach(tab => tab.classList.toggle('active', tab.dataset.mode === m));
+      render();
+    }
+
+    function startStop() {
+      if (running) { clearInterval(timerId); running = false; }
+      else {
+        if ('Notification' in window && Notification.permission === 'default')
+          Notification.requestPermission();
+        running = true;
+        timerId = setInterval(tick, 1000);
+      }
+      render();
+    }
+
+    settingsToggle.addEventListener('click', () => settingsPanel.classList.toggle('open'));
+
+    document.querySelectorAll('.step-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const inp = document.getElementById(btn.dataset.target);
+        inp.value = Math.min(99, Math.max(1, parseInt(inp.value || 1) + parseInt(btn.dataset.dir)));
+      });
+    });
+
+    applyBtn.addEventListener('click', () => {
+      const fMin = Math.min(99, Math.max(1, parseInt(focusInput.value) || 25));
+      const bMin = Math.min(99, Math.max(1, parseInt(breakInput.value) || 5));
+      focusInput.value = fMin; breakInput.value = bMin;
+      DURATIONS.focus = fMin * 60; DURATIONS.break = bMin * 60;
+      clearInterval(timerId); running = false;
+      totalSec = DURATIONS[mode]; secLeft = totalSec;
+      render();
+      settingsPanel.classList.remove('open');
+    });
+
+    startBtn.addEventListener('click', startStop);
+    resetBtn.addEventListener('click', () => { clearInterval(timerId); running = false; secLeft = totalSec; render(); });
+    skipBtn.addEventListener('click',  () => { clearInterval(timerId); running = false; onComplete(); });
+
+    modeTabs.forEach(tab => {
+      tab.addEventListener('click', () => {
+        if (tab.dataset.mode === mode) return;
+        clearInterval(timerId); running = false;
+        switchMode(tab.dataset.mode);
+      });
+    });
+
+    render();
+
+    /* ── D-Day ── */
+    const dateInput  = document.getElementById('targetDate');
+    const calcBtn    = document.getElementById('calcBtn');
+    const ddayResult = document.getElementById('ddayResult');
+
+    function calculateDday() {
+      const val = dateInput.value;
+      if (!val) {
+        ddayResult.innerHTML = '<p class="dday-placeholder">날짜를 먼저 선택해주세요</p>';
+        return;
+      }
+
+      const today  = new Date();
+      today.setHours(0, 0, 0, 0);
+      const target = new Date(val);
+      target.setHours(0, 0, 0, 0);
+
+      const diffDays = Math.round((target - today) / 86400000);
+      const dateStr  = target.toLocaleDateString('ko-KR', {
+        year: 'numeric', month: 'long', day: 'numeric', weekday: 'short'
+      });
+
+      let cls = '', display = '', sub = '';
+      if (diffDays > 0)       { display = `D-${diffDays}`;           sub = '앞으로 남은 날'; }
+      else if (diffDays === 0) { display = 'D-Day'; cls = 'today';   sub = '오늘이 바로 그 날!'; }
+      else                    { display = `D+${Math.abs(diffDays)}`; sub = '이미 지난 날'; cls = 'past'; }
+
+      ddayResult.innerHTML = `
+        <span class="dday-sublabel">${sub}</span>
+        <span class="dday-value ${cls}">${display}</span>
+        <span class="dday-datestr">${dateStr}</span>
+      `;
+    }
+
+    calcBtn.addEventListener('click', calculateDday);
+    dateInput.addEventListener('keydown', e => { if (e.key === 'Enter') calculateDday(); });
+  </script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+# Claude Code 설정 (로컬 전용)
+.claude/
+
+# OS 파일
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 에디터 설정
+.vscode/
+.idea/
+*.suo
+*.user
+
+# 임시 파일
+*.log
+*.tmp
+*.bak
